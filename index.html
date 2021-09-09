@@ -1,0 +1,33 @@
+<div>PubNub Aduio API.</div>
+<div>Broadcast to millions in milliseconds.</div>
+
+<script src="pubnub-stream.js"></script>
+<script src="audio.js"></script>
+<script>(async()=>{
+'use strict';
+
+const myId = +new Date();
+PubNub({
+    publishKey   : 'demo'
+,   subscribeKey : 'demo'
+,   channel      : 'audio-channel-3'
+,   metadata     : { id : myId }
+//,   filter       : `id != ${myId}`
+,   filter       : `id == ${myId}`
+});
+
+// Send Audio Stream
+audioCapture(async audio => {
+    await PubNub.publish({ message: {
+          id    : myId
+        , audio : audio
+    }});
+});
+
+// Recieve Audio Stream
+const subscription = PubNub.subscribe();
+for await (let message of subscription()) {
+    audioCapture.play(message.audio);
+}
+
+})();</script>
