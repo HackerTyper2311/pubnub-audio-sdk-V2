@@ -1,8 +1,8 @@
 (async()=>{
 'use strict';
 
-const audioBuffer      = 500; // Milliseconds
-const audioSwapDelay   = 100; // Milliseconds
+const audioBuffer      = 800; // Milliseconds
+const audioSwapDelay   = 300; // Milliseconds
 const audioConstraints = { echoCancellation: true };
 const audioCapture     = window.audioCapture = data => {
     navigator.mediaDevices
@@ -49,17 +49,7 @@ const audioCapture     = window.audioCapture = data => {
 
 audioCapture.play = (audioData) => {
     const audio = new Audio(audioData);
-    /*
-    if (!(id in audioCapture.playback)) {
-        const playback   = audioCapture.playback = {};
-        //const context = playback.context = new AudioContext();
-        //const source = playback.source  = context.createMediaElementSource(audio);
-    }
-    */
-   //console.log({audio: audioData.slice(-100)});
-
-    //audio.playbackRate = 0.9;
-    const muteDelay = audioSwapDelay / 3;
+    const muteDelay = audioSwapDelay / 2;
 
     audio.autoplay = true;
     audio.volume = 0.0;
@@ -72,7 +62,7 @@ audioCapture.play = (audioData) => {
     }, muteDelay);
 
     // End
-    0&&setTimeout(()  => {
+    setTimeout(()  => {
         audio.volume = 0.0;
         audio.mute = true;
     }, audioBuffer - muteDelay);
