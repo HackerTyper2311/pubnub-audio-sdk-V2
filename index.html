@@ -12,8 +12,8 @@ PubNub({
 ,   subscribeKey : 'demo'
 ,   channel      : 'audio-channel-3'
 ,   metadata     : { id : myId }
-,   filter       : `id != ${myId}`
-//,   filter       : `id == ${myId}`
+//,   filter       : `id != ${myId}`
+,   filter       : `id == ${myId}`
 });
 
 // Send Audio Stream

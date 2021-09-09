@@ -98,7 +98,7 @@ const subscribe = PubNub.subscribe = (setup={}) => {
 
                 // Free successfully consumed message
                 parts[num] = '';
-                buffer = parts.join('\n');
+                buffer = parts.filter(p => p).join('\n');
             }
             catch(error) {
                 // Typically chunk is unfinished JSON in buffer.

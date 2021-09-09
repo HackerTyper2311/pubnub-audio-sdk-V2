@@ -1,8 +1,7 @@
 (async()=>{
 'use strict';
 
-const audioBuffer      = 800; // Milliseconds
-const audioSwapDelay   = 300; // Milliseconds
+const audioBuffer      = 700; // Milliseconds
 const audioConstraints = { echoCancellation: true };
 const audioCapture     = window.audioCapture = data => {
     navigator.mediaDevices
@@ -42,30 +41,33 @@ const audioCapture     = window.audioCapture = data => {
                 r = !r;
                 console.log(`stopping ${+r}`);
                 recorders[+r].stop();
-            }, audioSwapDelay );
-        }, audioBuffer - audioSwapDelay );
+            }, audioBuffer / 2 );
+        }, audioBuffer );
     }
 };
 
 audioCapture.play = (audioData) => {
     const audio = new Audio(audioData);
-    const muteDelay = audioSwapDelay / 2;
+    const muteDelay = audioBuffer / 8;
 
-    audio.autoplay = true;
+    // Enable Echo Cancelling Start
     audio.volume = 0.0;
     audio.mute = true;
 
+    // Play as soon as we get the data loaded
+    audio.autoplay = true;
+
     // Start
-    setTimeout(()  => {
+    setTimeout(() => {
         audio.volume = 1.0;
         audio.mute = false;
     }, muteDelay);
 
     // End
-    setTimeout(()  => {
+    setTimeout(() => {
         audio.volume = 0.0;
         audio.mute = true;
-    }, audioBuffer - muteDelay);
+    }, audioBuffer + muteDelay);
 };
 
 })();
