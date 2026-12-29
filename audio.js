@@ -1,73 +1,80 @@
 (async()=>{
 'use strict';
 
-const audioBuffer      = 700; // Milliseconds
+// One MediaRecorder, one continuous stream. No swapping, no stop/start gaps.
+const timeslice        = 100; // Milliseconds per chunk sent to PubNub
 const audioConstraints = { echoCancellation: true };
-const audioCapture     = window.audioCapture = data => {
+const mimeType         = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+                       ? 'audio/webm;codecs=opus'
+                       : 'audio/webm';
+
+// ---------- Send ----------
+const audioCapture = window.audioCapture = data => {
     navigator.mediaDevices
-    .getUserMedia({audio: audioConstraints, video: false})
-    .then(recording)
-    .catch( e => {
-        console.error(e);
-        return;
-        location.reload();
-    });
+    .getUserMedia({ audio: audioConstraints, video: false })
+    .then(stream => {
+        const recorder = new MediaRecorder(stream, { mimeType });
 
-    function recorder(stream) {
-        return new MediaRecorder(stream, {});
-    }
-
-    function recording(stream) {
-        const recorders = [recorder(stream), recorder(stream)];
-
-        recorders.forEach(recorder => {
-            recorder.addEventListener('dataavailable', e => {
-                if (e.data.size <= 0) return;
-                const reader = new FileReader();
-                reader.onload = () => data(reader.result);
-                reader.readAsDataURL(e.data);
-            });
-
+        recorder.addEventListener('dataavailable', e => {
+            if (e.data.size <= 0) return;
+            const reader = new FileReader();
+            reader.onload = () => data(reader.result); // data URL
+            reader.readAsDataURL(e.data);
         });
 
-        // Start Fisrt Recorder, then swap
-        recorders[0].start();
-
-        let r = true;
-        setInterval( () => {
-            console.log(`starting ${+r}`);
-            recorders[+r].start();
-            setTimeout( () => {
-                r = !r;
-                console.log(`stopping ${+r}`);
-                recorders[+r].stop();
-            }, audioBuffer / 2 );
-        }, audioBuffer );
-    }
+        recorder.start(timeslice);
+    })
+    .catch(e => console.error(e));
 };
 
-audioCapture.play = (audioData) => {
-    const audio = new Audio(audioData);
-    const muteDelay = audioBuffer / 8;
+// ---------- Receive ----------
+// All chunks feed one MediaSource in order, so playback is continuous.
+let mediaSource   = null;
+let sourceBuffer  = null;
+let audioElement  = null;
+const queue       = [];
 
-    // Enable Echo Cancelling Start
-    audio.volume = 0.0;
-    audio.mute = true;
+const isWebmHeader = buf => {
+    const b = new Uint8Array(buf, 0, 4);
+    return b[0] === 0x1A && b[1] === 0x45 && b[2] === 0xDF && b[3] === 0xA3;
+};
 
-    // Play as soon as we get the data loaded
-    audio.autoplay = true;
+const pump = () => {
+    if (!sourceBuffer || sourceBuffer.updating || !queue.length) return;
 
-    // Start
-    setTimeout(() => {
-        audio.volume = 1.0;
-        audio.mute = false;
-    }, muteDelay);
+    // Live edge: if we fall behind, jump forward instead of growing latency
+    const ranges = sourceBuffer.buffered;
+    if (ranges.length) {
+        const end = ranges.end(ranges.length - 1);
+        if (end - audioElement.currentTime > 1.0) audioElement.currentTime = end - 0.2;
+    }
 
-    // End
-    setTimeout(() => {
-        audio.volume = 0.0;
-        audio.mute = true;
-    }, audioBuffer + muteDelay);
+    sourceBuffer.appendBuffer(queue.shift());
+};
+
+const initPlayer = () => {
+    mediaSource  = new MediaSource();
+    audioElement = new Audio(URL.createObjectURL(mediaSource));
+    audioElement.autoplay = true;
+
+    mediaSource.addEventListener('sourceopen', () => {
+        sourceBuffer = mediaSource.addSourceBuffer(mimeType);
+        sourceBuffer.addEventListener('updateend', pump);
+        audioElement.play().catch(() => {}); // Autoplay may need a user gesture
+        pump();
+    });
+};
+
+audioCapture.play = async (audioData) => {
+    if (!mediaSource) initPlayer();
+
+    const buffer = await (await fetch(audioData)).arrayBuffer();
+
+    // Only start once a stream header arrives; later chunks alone can't be decoded
+    if (!sourceBuffer && !isWebmHeader(buffer)) return;
+
+    queue.push(buffer);
+    pump();
 };
 
 })();
