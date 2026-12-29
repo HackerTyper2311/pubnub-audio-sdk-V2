@@ -1,15 +1,11 @@
 (async()=>{
 'use strict';
 
-const audioCapture = window.audioCapture = data => {
-    const audioBuffer      = 400; // Milliseconds
-    const audioConstraints = { echoCancellation: true };
-    const audioState       = {};
-
+const audioBuffer      = 700; // Milliseconds
+const audioConstraints = { echoCancellation: true };
+const audioCapture     = window.audioCapture = data => {
     navigator.mediaDevices
-    .getUserMedia({
-        audio : audioConstraints,
-        video : false })
+    .getUserMedia({audio: audioConstraints, video: false})
     .then(recording)
     .catch( e => {
         console.error(e);
@@ -17,54 +13,61 @@ const audioCapture = window.audioCapture = data => {
         location.reload();
     });
 
-    function recording(stream) {
-        const mediaRecorder = new MediaRecorder(stream, {});
+    function recorder(stream) {
+        return new MediaRecorder(stream, {});
+    }
 
-        mediaRecorder.addEventListener('dataavailable', e => {
-            if (e.data.size <= 0) return;
-            const reader = new FileReader();
-            reader.onload = () => {
-                const buffer = reader.result;
-                if (!('header' in audioState)) {
-                    //const first = audioState.first = buffer.split(',');
-                    //audioState.header =`${first[0]},${first[1].substr(0, 64)}`;
-                    //data(buffer);
-                }
-                else {
-                    //data(audioState.header + buffer.split(',')[1]);
-                }
-                    data(buffer);
-                    //console.log({header:audioState.header,buffer:buffer,a2b:atob(buffer.split(',')[1])});
-            };
-            reader.readAsDataURL(e.data);
+    function recording(stream) {
+        const recorders = [recorder(stream), recorder(stream)];
+
+        recorders.forEach(recorder => {
+            recorder.addEventListener('dataavailable', e => {
+                if (e.data.size <= 0) return;
+                const reader = new FileReader();
+                reader.onload = () => data(reader.result);
+                reader.readAsDataURL(e.data);
+            });
+
         });
 
-        audioCapture.mediaRecorder = mediaRecorder;
-        console.log('recording started');
-        mediaRecorder.start(1400);
-        0&& setInterval( () => {
-            //console.log('stop start');
-            console.log('requestData');
-            //mediaRecorder.stop();
-            //mediaRecorder.start();
-            mediaRecorder.requestData();
+        // Start Fisrt Recorder, then swap
+        recorders[0].start();
+
+        let r = true;
+        setInterval( () => {
+            console.log(`starting ${+r}`);
+            recorders[+r].start();
+            setTimeout( () => {
+                r = !r;
+                console.log(`stopping ${+r}`);
+                recorders[+r].stop();
+            }, audioBuffer / 2 );
         }, audioBuffer );
     }
 };
 
 audioCapture.play = (audioData) => {
     const audio = new Audio(audioData);
-    /*
-    if (!(id in audioCapture.playback)) {
-        const playback   = audioCapture.playback = {};
-        //const context = playback.context = new AudioContext();
-        //const source = playback.source  = context.createMediaElementSource(audio);
-    }
-    */
-   //console.log({audio: audioData.slice(-100)});
+    const muteDelay = audioBuffer / 8;
 
-    //audio.playbackRate = 0.9;
+    // Enable Echo Cancelling Start
+    audio.volume = 0.0;
+    audio.mute = true;
+
+    // Play as soon as we get the data loaded
     audio.autoplay = true;
+
+    // Start
+    setTimeout(() => {
+        audio.volume = 1.0;
+        audio.mute = false;
+    }, muteDelay);
+
+    // End
+    setTimeout(() => {
+        audio.volume = 0.0;
+        audio.mute = true;
+    }, audioBuffer + muteDelay);
 };
 
 })();
