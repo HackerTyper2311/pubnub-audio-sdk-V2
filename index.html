@@ -1,8 +1,16 @@
 <!DOCTYPE html>
-<div>PubNub Aduio API.</div>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PubNub Audio API</title>
+</head>
+<body>
+<div>PubNub Audio API.</div>
 <div>Broadcast to millions in milliseconds.</div>
 
 <select id="channel-select"></select>
+<button id="listen-btn">Start listening</button>
+<button id="mic-btn">Broadcast my mic</button>
 
 <script src="pubnub-stream.js"></script>
 <script src="audio.js"></script>
@@ -13,6 +21,7 @@ const myId = +new Date();
 const CHANNEL_COUNT = 10;
 const DEFAULT_CHANNEL = 3;
 let currentChannel = `audio-channel-${DEFAULT_CHANNEL}`;
+let broadcasting = false;
 
 PubNub({
     publishKey   : 'demo'
@@ -20,7 +29,6 @@ PubNub({
 ,   channel      : currentChannel
 ,   metadata     : { id : myId }
 ,   filter       : `id != ${myId}`
-//,   filter       : `id == ${myId}`
 });
 
 // Build the channel selector (numbers only)
@@ -33,14 +41,29 @@ for (let i = 1; i <= CHANNEL_COUNT; i++) {
     select.appendChild(option);
 }
 
-// Send Audio Stream
-audioCapture(async audio => {
-    await PubNub.publish({
-        channel : currentChannel,
-        message : {
-              id    : myId
-            , audio : audio
-        }
+// Start playback. Browsers only allow audio after a click.
+const listenBtn = document.getElementById('listen-btn');
+listenBtn.addEventListener('click', () => {
+    audioCapture.unlock();
+    listenBtn.textContent = 'Listening';
+    listenBtn.disabled = true;
+});
+
+// Send the microphone, only when the visitor asks for it
+const micBtn = document.getElementById('mic-btn');
+micBtn.addEventListener('click', () => {
+    if (broadcasting) return;
+    broadcasting = true;
+    micBtn.textContent = 'Broadcasting';
+    micBtn.disabled = true;
+    audioCapture(async audio => {
+        await PubNub.publish({
+            channel : currentChannel,
+            message : {
+                  id    : myId
+                , audio : audio
+            }
+        });
     });
 });
 
@@ -57,9 +80,10 @@ async function listen(channel) {
 }
 
 // The wrapper accumulates channels, so clear the list before subscribing
-// to the new one. This drops the old stream and keeps only the new channel.
+// to the new one. This drops the old stream, and reset() drops its queued clips.
 function switchChannel(channel) {
     PubNub.channels = [];
+    audioCapture.reset();
     listen(channel);
 }
 
@@ -71,3 +95,5 @@ select.addEventListener('change', () => {
 switchChannel(currentChannel);
 
 })();</script>
+</body>
+</html>
